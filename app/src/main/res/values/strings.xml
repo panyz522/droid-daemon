@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">Droid Daemon</string>
+
+    <!-- Foreground service -->
+    <string name="service_title">SMS forwarding active</string>
+    <string name="service_text">Monitoring SIM 1 &amp; SIM 2 for incoming messages</string>
+
+    <!-- Sections -->
+    <string name="section_discord">Discord bot</string>
+    <string name="section_sims">SIM &amp; message options</string>
+    <string name="section_setup">Background setup</string>
+    <string name="section_status">Status</string>
+
+    <!-- Inputs -->
+    <string name="hint_bot_token">Bot token</string>
+    <string name="hint_channel_id">Channel ID</string>
+    <string name="hint_sim1_alias">SIM 1 alias (shown in Discord)</string>
+    <string name="hint_sim2_alias">SIM 2 alias (shown in Discord)</string>
+
+    <!-- Switches -->
+    <string name="forward_sim1">Forward SIM 1</string>
+    <string name="forward_sim2">Forward SIM 2</string>
+    <string name="include_sender">Include sender number</string>
+    <string name="include_timestamp">Include timestamp</string>
+
+    <!-- Actions -->
+    <string name="action_save">Save</string>
+    <string name="action_test">Test</string>
+    <string name="action_grant_permissions">Grant permissions</string>
+    <string name="action_disable_battery_opt">Disable battery optimization</string>
+    <string name="action_never_sleeping">Open app battery settings</string>
+
+    <!-- Toasts / feedback -->
+    <string name="saved">Saved</string>
+    <string name="test_ok">Test message sent</string>
+    <string name="test_rate_limited">Rate limited by Discord, try again shortly</string>
+    <string name="test_failed">Test failed: %1$s</string>
+    <string name="error_not_configured">Enter a bot token and channel ID first</string>
+    <string name="battery_already_exempt">Already exempt from battery optimization</string>
+    <string name="never_sleep_hint">On Samsung: Battery → set this app to \"Never sleeping apps\"</string>
+
+    <!-- Status -->
+    <string name="status_unknown">Loading status…</string>
+    <string name="status_template">Configured: %1$s\nBattery-optimization exempt: %2$s\nPending messages: %3$d\nLast forwarded: %4$s</string>
+</resources>
