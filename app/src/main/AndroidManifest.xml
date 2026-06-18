@@ -13,6 +13,9 @@
     <!-- Foreground service to stay resident -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- specialUse FGS is NOT subject to the Android 15 time limits that apply to
+         dataSync/mediaProcessing, so the monitor can stay resident indefinitely. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Auto-start -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Notifications (Android 13+) -->
@@ -49,7 +52,11 @@
             android:name=".service.MonitorService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Continuously forwards incoming SMS from both SIMs to a private Discord channel for the device owner." />
+        </service>
 
         <receiver
             android:name=".sms.SmsReceiver"
@@ -72,6 +79,12 @@
                 <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
             </intent-filter>
         </receiver>
+
+        <!-- Doze-proof heartbeat; triggered only via an explicit AlarmManager PendingIntent. -->
+        <receiver
+            android:name=".service.HeartbeatReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 

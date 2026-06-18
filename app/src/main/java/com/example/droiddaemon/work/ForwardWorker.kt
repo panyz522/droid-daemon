@@ -5,15 +5,20 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.core.app.NotificationCompat
+import com.example.droiddaemon.R
 import com.example.droiddaemon.data.MessageRepository
 import com.example.droiddaemon.data.PendingMessage
 import com.example.droiddaemon.discord.DiscordClient
 import com.example.droiddaemon.discord.DiscordResult
 import com.example.droiddaemon.settings.SettingsStore
+import com.example.droiddaemon.util.Notifications
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -33,6 +38,20 @@ class ForwardWorker(
     private val repo = MessageRepository.from(context)
     private val settingsStore = SettingsStore(context)
     private val discord = DiscordClient()
+
+    /**
+     * Used only when an expedited job has to fall back to a short-lived foreground
+     * service (API < 31). Reuses the monitor notification channel.
+     */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notification = NotificationCompat.Builder(applicationContext, Notifications.CHANNEL_SERVICE)
+            .setContentTitle(applicationContext.getString(R.string.service_title))
+            .setContentText(applicationContext.getString(R.string.service_text))
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        return ForegroundInfo(Notifications.FORWARD_NOTIFICATION_ID, notification)
+    }
 
     override suspend fun doWork(): Result {
         val settings = settingsStore.current()
@@ -117,6 +136,7 @@ class ForwardWorker(
                 .build()
             val request = OneTimeWorkRequestBuilder<ForwardWorker>()
                 .setConstraints(constraints)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context)

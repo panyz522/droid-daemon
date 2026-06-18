@@ -13,10 +13,6 @@ data class SimInfo(
     val carrier: String?,
     val displayName: String?
 ) {
-    /** Human label like "SIM 1" / "SIM 2" / "SIM ?". */
-    val label: String
-        get() = if (slotIndex >= 0) "SIM ${slotIndex + 1}" else "SIM ?"
-
     companion object {
         val UNKNOWN = SimInfo(-1, null, null)
     }

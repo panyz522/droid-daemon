@@ -21,6 +21,7 @@ class BootReceiver : BroadcastReceiver() {
                 val appContext = context.applicationContext
                 MonitorService.start(appContext)
                 WatchdogWorker.schedule(appContext)
+                Heartbeat.schedule(appContext)
                 ForwardWorker.enqueue(appContext)
             }
         }

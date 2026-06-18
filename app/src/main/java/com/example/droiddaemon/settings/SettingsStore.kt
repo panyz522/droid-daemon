@@ -5,11 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -27,13 +26,12 @@ class SettingsStore(private val context: Context) {
         val sim1Alias: String,
         val sim2Alias: String,
         val includeSender: Boolean,
-        val includeTimestamp: Boolean
+        val includeTimestamp: Boolean,
+        val statusHeartbeat: Boolean
     ) {
         val isConfigured: Boolean
             get() = botToken.isNotBlank() && channelId.isNotBlank()
     }
-
-    val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
 
     suspend fun current(): Settings = context.dataStore.data.first().toSettings()
 
@@ -46,6 +44,12 @@ class SettingsStore(private val context: Context) {
     suspend fun setSim2Alias(value: String) = edit(KEY_SIM2_ALIAS, value.trim())
     suspend fun setIncludeSender(value: Boolean) = editBool(KEY_INCLUDE_SENDER, value)
     suspend fun setIncludeTimestamp(value: Boolean) = editBool(KEY_INCLUDE_TIMESTAMP, value)
+    suspend fun setStatusHeartbeat(value: Boolean) = editBool(KEY_STATUS_HEARTBEAT, value)
+
+    suspend fun lastHeartbeatAt(): Long = context.dataStore.data.first()[KEY_LAST_HEARTBEAT] ?: 0L
+    suspend fun setLastHeartbeatAt(value: Long) {
+        context.dataStore.edit { it[KEY_LAST_HEARTBEAT] = value }
+    }
 
     private suspend fun edit(key: Preferences.Key<String>, value: String) {
         context.dataStore.edit { it[key] = value }
@@ -63,7 +67,8 @@ class SettingsStore(private val context: Context) {
         sim1Alias = this[KEY_SIM1_ALIAS].orEmpty(),
         sim2Alias = this[KEY_SIM2_ALIAS].orEmpty(),
         includeSender = this[KEY_INCLUDE_SENDER] ?: true,
-        includeTimestamp = this[KEY_INCLUDE_TIMESTAMP] ?: true
+        includeTimestamp = this[KEY_INCLUDE_TIMESTAMP] ?: true,
+        statusHeartbeat = this[KEY_STATUS_HEARTBEAT] ?: true
     )
 
     companion object {
@@ -75,5 +80,7 @@ class SettingsStore(private val context: Context) {
         private val KEY_SIM2_ALIAS = stringPreferencesKey("sim2_alias")
         private val KEY_INCLUDE_SENDER = booleanPreferencesKey("include_sender")
         private val KEY_INCLUDE_TIMESTAMP = booleanPreferencesKey("include_timestamp")
+        private val KEY_STATUS_HEARTBEAT = booleanPreferencesKey("status_heartbeat")
+        private val KEY_LAST_HEARTBEAT = longPreferencesKey("last_heartbeat_at")
     }
 }

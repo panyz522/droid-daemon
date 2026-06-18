@@ -48,6 +48,27 @@ class DiscordClient(
         return post(botToken, channelId, payload)
     }
 
+    /** Post a status/heartbeat embed so the channel reflects the daemon's liveness. */
+    fun sendStatus(
+        botToken: String,
+        channelId: String,
+        title: String,
+        lines: List<Pair<String, String>>,
+        color: Int
+    ): DiscordResult {
+        val embed = JSONObject().apply {
+            put("title", truncate(title, 256))
+            put("color", color)
+            if (lines.isNotEmpty()) {
+                val fields = JSONArray()
+                for ((name, value) in lines) fields.put(field(name, value))
+                put("fields", fields)
+            }
+        }
+        val payload = JSONObject().put("embeds", JSONArray().put(embed))
+        return post(botToken, channelId, payload)
+    }
+
     private fun post(botToken: String, channelId: String, payload: JSONObject): DiscordResult {
         if (botToken.isBlank() || channelId.isBlank()) {
             return DiscordResult.Fatal("Bot token or channel id not configured")

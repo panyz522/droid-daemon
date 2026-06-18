@@ -22,6 +22,7 @@
     <string name="forward_sim2">Forward SIM 2</string>
     <string name="include_sender">Include sender number</string>
     <string name="include_timestamp">Include timestamp</string>
+    <string name="status_heartbeat">Post periodic "online" status to Discord</string>
 
     <!-- Actions -->
     <string name="action_save">Save</string>

@@ -10,8 +10,15 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.droiddaemon.R
+import com.example.droiddaemon.discord.GatewayClient
 import com.example.droiddaemon.settings.SettingsActivity
+import com.example.droiddaemon.settings.SettingsStore
 import com.example.droiddaemon.util.Notifications
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Foreground service that keeps the app process resident so SMS broadcasts are
@@ -19,6 +26,9 @@ import com.example.droiddaemon.util.Notifications
  * plugged in this can stay running indefinitely.
  */
 class MonitorService : Service() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val gateway = GatewayClient()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -29,7 +39,45 @@ class MonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundCompat()
+        // Arm the Doze-proof heartbeat so the service is revived even if the OS
+        // kills it while the screen is off for hours/days.
+        Heartbeat.schedule(applicationContext)
+        // Hold a Discord gateway connection so the bot shows online (green dot)
+        // while we're alive; it drops to offline if the service is killed.
+        updatePresence()
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        gateway.stop()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private fun updatePresence() {
+        serviceScope.launch {
+            val settings = SettingsStore(applicationContext).current()
+            if (settings.isConfigured && settings.statusHeartbeat) {
+                gateway.start(settings.botToken)
+            } else {
+                gateway.stop()
+            }
+        }
+    }
+
+    /**
+     * Called if the platform ever applies a foreground-service time limit (e.g. the
+     * Android 15 cap on time-limited FGS types). `specialUse` is not time-limited,
+     * but handle it defensively: schedule a near-future restart and stop cleanly to
+     * avoid an ANR.
+     */
+    override fun onTimeout(startId: Int) {
+        Heartbeat.scheduleImmediate(applicationContext)
+        stopSelf()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        onTimeout(startId)
     }
 
     private fun startForegroundCompat() {
@@ -52,7 +100,7 @@ class MonitorService : Service() {
             startForeground(
                 Notifications.SERVICE_NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
             startForeground(Notifications.SERVICE_NOTIFICATION_ID, notification)

@@ -6,7 +6,10 @@ import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SubscriptionManager
 import com.example.droiddaemon.data.MessageRepository
+import com.example.droiddaemon.service.Heartbeat
+import com.example.droiddaemon.service.MonitorService
 import com.example.droiddaemon.work.ForwardWorker
+import com.example.droiddaemon.work.WatchdogWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,6 +35,11 @@ class SmsReceiver : BroadcastReceiver() {
         val sim = resolveSim(context, intent)
 
         val appContext = context.applicationContext
+        // A delivered SMS proves the process is alive right now: take the chance to
+        // heal any background machinery the OEM may have torn down.
+        MonitorService.start(appContext)
+        WatchdogWorker.schedule(appContext)
+        Heartbeat.schedule(appContext)
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

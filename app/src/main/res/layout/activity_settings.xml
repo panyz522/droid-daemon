@@ -135,6 +135,12 @@
             android:layout_height="wrap_content"
             android:text="@string/include_timestamp" />
 
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switchStatusHeartbeat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/status_heartbeat" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
