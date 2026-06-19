@@ -136,10 +136,10 @@
             android:text="@string/include_timestamp" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/switchStatusHeartbeat"
+            android:id="@+id/switchShowPresence"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/status_heartbeat" />
+            android:text="@string/show_presence" />
 
         <View
             android:layout_width="match_parent"

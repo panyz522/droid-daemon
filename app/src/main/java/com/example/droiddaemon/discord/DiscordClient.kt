@@ -1,5 +1,6 @@
 package com.example.droiddaemon.discord
 
+import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,36 +49,74 @@ class DiscordClient(
         return post(botToken, channelId, payload)
     }
 
-    /** Post a status/heartbeat embed so the channel reflects the daemon's liveness. */
-    fun sendStatus(
-        botToken: String,
-        channelId: String,
-        title: String,
-        lines: List<Pair<String, String>>,
-        color: Int
-    ): DiscordResult {
-        val embed = JSONObject().apply {
-            put("title", truncate(title, 256))
-            put("color", color)
-            if (lines.isNotEmpty()) {
-                val fields = JSONArray()
-                for ((name, value) in lines) fields.put(field(name, value))
-                put("fields", fields)
+    /** Resolve the guild (server) id that owns [channelId], or null on failure. */
+    fun resolveGuildId(botToken: String, channelId: String): String? {
+        if (botToken.isBlank() || channelId.isBlank()) return null
+        val request = authedRequest("$API_BASE/channels/$channelId", botToken).get().build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string() ?: return null
+                JSONObject(body).optString("guild_id").takeIf { it.isNotBlank() }
             }
+        } catch (_: Exception) {
+            null
         }
-        val payload = JSONObject().put("embeds", JSONArray().put(embed))
-        return post(botToken, channelId, payload)
+    }
+
+    /**
+     * Register (bulk-overwrite) the guild-scoped slash commands. Guild commands
+     * appear instantly, unlike global commands. Idempotent.
+     */
+    fun registerGuildCommands(
+        botToken: String,
+        guildId: String,
+        commands: JSONArray
+    ): Boolean {
+        val appId = appIdFromToken(botToken) ?: return false
+        val url = "$API_BASE/applications/$appId/guilds/$guildId/commands"
+        val request = authedRequest(url, botToken)
+            .put(commands.toString().toRequestBody(JSON))
+            .build()
+        return try {
+            client.newCall(request).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Reply to a slash-command interaction (ephemeral: only the invoker sees it). */
+    fun respondToInteraction(
+        interactionId: String,
+        interactionToken: String,
+        content: String
+    ): Boolean {
+        val data = JSONObject()
+            .put("content", truncate(content, 2000))
+            .put("flags", FLAG_EPHEMERAL)
+        val payload = JSONObject()
+            .put("type", INTERACTION_CALLBACK_MESSAGE)
+            .put("data", data)
+        // The interaction token authenticates the callback; no bot header needed.
+        val url = "$API_BASE/interactions/$interactionId/$interactionToken/callback"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .post(payload.toString().toRequestBody(JSON))
+            .build()
+        return try {
+            client.newCall(request).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun post(botToken: String, channelId: String, payload: JSONObject): DiscordResult {
         if (botToken.isBlank() || channelId.isBlank()) {
             return DiscordResult.Fatal("Bot token or channel id not configured")
         }
-        val url = "https://discord.com/api/v10/channels/$channelId/messages"
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bot $botToken")
-            .header("User-Agent", "DroidDaemon (https://example.com, 1.0)")
+        val url = "$API_BASE/channels/$channelId/messages"
+        val request = authedRequest(url, botToken)
             .post(payload.toString().toRequestBody(JSON))
             .build()
 
@@ -112,8 +151,32 @@ class DiscordClient(
     private fun truncate(text: String, max: Int): String =
         if (text.length <= max) text else text.substring(0, max - 1) + "\u2026"
 
+    private fun authedRequest(url: String, botToken: String): Request.Builder =
+        Request.Builder()
+            .url(url)
+            .header("Authorization", "Bot $botToken")
+            .header("User-Agent", USER_AGENT)
+
     companion object {
+        private const val API_BASE = "https://discord.com/api/v10"
+        private const val USER_AGENT = "DroidDaemon (https://example.com, 1.0)"
+        private const val FLAG_EPHEMERAL = 64
+        private const val INTERACTION_CALLBACK_MESSAGE = 4
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /**
+         * A bot token's first dot-segment is the base64url-encoded application id.
+         * Decoding it avoids storing a separate app-id setting.
+         */
+        fun appIdFromToken(botToken: String): String? {
+            val first = botToken.substringBefore('.', "").takeIf { it.isNotBlank() } ?: return null
+            return try {
+                val decoded = Base64.decode(first, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+                String(decoded).takeIf { it.isNotBlank() && it.all(Char::isDigit) }
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

@@ -8,7 +8,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.example.droiddaemon.discord.StatusReporter
 import com.example.droiddaemon.service.Heartbeat
 import com.example.droiddaemon.service.MonitorService
 import java.util.concurrent.TimeUnit
@@ -26,7 +25,6 @@ class WatchdogWorker(
         MonitorService.start(applicationContext)
         Heartbeat.schedule(applicationContext)
         ForwardWorker.enqueue(applicationContext)
-        StatusReporter.reportHeartbeat(applicationContext)
         return Result.success()
     }
 

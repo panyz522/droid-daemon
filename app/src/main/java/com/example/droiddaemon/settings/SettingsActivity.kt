@@ -100,7 +100,7 @@ class SettingsActivity : AppCompatActivity() {
             binding.inputSim2Alias.setText(s.sim2Alias)
             binding.switchSender.isChecked = s.includeSender
             binding.switchTimestamp.isChecked = s.includeTimestamp
-            binding.switchStatusHeartbeat.isChecked = s.statusHeartbeat
+            binding.switchShowPresence.isChecked = s.showPresence
         }
     }
 
@@ -111,7 +111,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchSim2.setOnCheckedChangeListener { _, v -> persist { store.setForwardSim2(v) } }
         binding.switchSender.setOnCheckedChangeListener { _, v -> persist { store.setIncludeSender(v) } }
         binding.switchTimestamp.setOnCheckedChangeListener { _, v -> persist { store.setIncludeTimestamp(v) } }
-        binding.switchStatusHeartbeat.setOnCheckedChangeListener { _, v -> persist { store.setStatusHeartbeat(v) } }
+        binding.switchShowPresence.setOnCheckedChangeListener { _, v -> persist { store.setShowPresence(v) } }
         binding.buttonPermissions.setOnClickListener { requestPermissions() }
         binding.buttonBattery.setOnClickListener { requestIgnoreBatteryOptimizations() }
         binding.buttonNeverSleep.setOnClickListener { openAppDetailsSettings() }

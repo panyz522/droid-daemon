@@ -10,7 +10,9 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.droiddaemon.R
+import com.example.droiddaemon.discord.DiscordClient
 import com.example.droiddaemon.discord.GatewayClient
+import com.example.droiddaemon.discord.StatusText
 import com.example.droiddaemon.settings.SettingsActivity
 import com.example.droiddaemon.settings.SettingsStore
 import com.example.droiddaemon.util.Notifications
@@ -19,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Foreground service that keeps the app process resident so SMS broadcasts are
@@ -29,6 +33,9 @@ class MonitorService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gateway = GatewayClient()
+    private val discord = DiscordClient()
+
+    @Volatile private var commandsRegistered = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -57,11 +64,39 @@ class MonitorService : Service() {
     private fun updatePresence() {
         serviceScope.launch {
             val settings = SettingsStore(applicationContext).current()
-            if (settings.isConfigured && settings.statusHeartbeat) {
-                gateway.start(settings.botToken)
+            if (settings.isConfigured && settings.showPresence) {
+                gateway.start(settings.botToken) { name, id, token ->
+                    handleSlashCommand(name, id, token)
+                }
+                registerCommandsOnce(settings.botToken, settings.channelId)
             } else {
                 gateway.stop()
             }
+        }
+    }
+
+    /** Register the guild-scoped `/status` command once per service lifetime. */
+    private fun registerCommandsOnce(botToken: String, channelId: String) {
+        if (commandsRegistered) return
+        serviceScope.launch {
+            val guildId = discord.resolveGuildId(botToken, channelId) ?: return@launch
+            val commands = JSONArray().put(
+                JSONObject()
+                    .put("name", "status")
+                    .put("description", "Show Droid Daemon status")
+                    .put("type", 1)
+            )
+            if (discord.registerGuildCommands(botToken, guildId, commands)) {
+                commandsRegistered = true
+            }
+        }
+    }
+
+    private fun handleSlashCommand(name: String, interactionId: String, interactionToken: String) {
+        if (name != "status") return
+        serviceScope.launch {
+            val text = StatusText.build(applicationContext)
+            discord.respondToInteraction(interactionId, interactionToken, text)
         }
     }
 
